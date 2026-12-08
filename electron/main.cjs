@@ -244,6 +244,8 @@ function buildMenu() {
         { label: "Save", accelerator: "CmdOrCtrl+S", click: send("save") },
         { label: "Save As…", accelerator: "CmdOrCtrl+Shift+S", click: send("save-as") },
         { type: "separator" },
+        { label: "Insert Icon…", click: send("insert-icon") },
+        { type: "separator" },
         { label: "Export as PNG…", click: send("export-png") },
         { label: "Export as SVG…", click: send("export-svg") },
         { label: "Export Image (options)…", click: send("export-dialog") },

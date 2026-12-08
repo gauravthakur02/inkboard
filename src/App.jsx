@@ -3,6 +3,8 @@ import {
   Excalidraw,
   MainMenu,
   WelcomeScreen,
+  DefaultSidebar,
+  Sidebar,
   serializeAsJSON,
   loadFromBlob,
   exportToBlob,
@@ -11,6 +13,7 @@ import {
   useHandleLibrary,
   THEME,
 } from "@excalidraw/excalidraw";
+import IconsPanel from "./icons/IconsPanel.jsx";
 
 const desktop = window.desktop; // exposed by electron/preload.cjs
 const AUTOSAVE_KEY = "inkboard:autosave";
@@ -160,6 +163,10 @@ export default function App() {
     if (file) loadScene(file);
   }, [loadScene]);
 
+  const openIcons = useCallback(() => {
+    api?.toggleSidebar({ name: "default", tab: "icons", force: true });
+  }, [api]);
+
   // ---- Native menu actions ----
   useEffect(() => {
     if (!api || !desktop) return;
@@ -173,6 +180,7 @@ export default function App() {
         case "export-png": return exportImage("png");
         case "export-svg": return exportImage("svg");
         case "export-dialog": return api.updateScene({ appState: { openDialog: { name: "imageExport" } } });
+        case "insert-icon": return openIcons();
         case "help": return api.updateScene({ appState: { openDialog: { name: "help" } } });
         case "toggle-theme":
           return api.updateScene({ appState: { theme: api.getAppState().theme === THEME.DARK ? THEME.LIGHT : THEME.DARK } });
@@ -182,7 +190,7 @@ export default function App() {
           return;
       }
     });
-  }, [api, openFile, loadScene, save, exportImage]);
+  }, [api, openFile, loadScene, save, exportImage, openIcons]);
 
   // ---- Change tracking: dirty flag + crash-safe autosave for untitled drawings ----
   const onChange = useCallback(
@@ -217,11 +225,20 @@ export default function App() {
       libraryReturnUrl="https://inkboard.app/library"
       UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, saveAsImage: true, export: false } }}
     >
+      <DefaultSidebar>
+        <DefaultSidebar.TabTriggers>
+          <Sidebar.TabTrigger tab="icons" title="Icons">Icons</Sidebar.TabTrigger>
+        </DefaultSidebar.TabTriggers>
+        <Sidebar.Tab tab="icons" className="ib-icons-tab">
+          {api && <IconsPanel api={api} />}
+        </Sidebar.Tab>
+      </DefaultSidebar>
       <MainMenu>
         <MainMenu.Item onSelect={openFile} shortcut="Ctrl+O">Open…</MainMenu.Item>
         <MainMenu.Item onSelect={() => save(false)} shortcut="Ctrl+S">Save</MainMenu.Item>
         <MainMenu.Item onSelect={() => save(true)} shortcut="Ctrl+Shift+S">Save as…</MainMenu.Item>
         <MainMenu.DefaultItems.SaveAsImage />
+        <MainMenu.Item onSelect={openIcons}>Insert icon…</MainMenu.Item>
         <MainMenu.DefaultItems.CommandPalette />
         <MainMenu.DefaultItems.SearchMenu />
         <MainMenu.DefaultItems.Help />
