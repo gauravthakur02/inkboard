@@ -13,7 +13,35 @@ way they do in Excalidraw. Electron supplies the desktop shell.
 - **Export:** PNG (2× resolution) and SVG through native save dialogs, plus Excalidraw's full export dialog.
 - **Multiple windows:** File → New Window (Ctrl/Cmd+Shift+N).
 - **Works offline:** All fonts are bundled. Dark mode follows the system setting.
+- **GitHub storage:** Open and save drawings in a GitHub repository (see below).
 - **Libraries:** "Browse libraries" opens libraries.excalidraw.com in the app, and *Add to Excalidraw* installs the library into Inkboard.
+
+## Store drawings on GitHub
+Keep drawings online in a GitHub repository, so they're backed up, versioned and available on any computer.
+
+1. Create a repository for your drawings (make it private to keep them private).
+2. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new)
+   with access to that repository and **Contents: Read and write** permission.
+3. In Inkboard open **GitHub → GitHub Settings…**. Enter the owner, repository and token. You can paste
+   the repository URL into *Owner*. Branch and folder are optional.
+
+Then use the **GitHub** menu (also in the main ☰ menu):
+
+| Action | Shortcut | What it does |
+|---|---|---|
+| Open from GitHub… | Ctrl/Cmd+Alt+O | Browse and search the `.excalidraw` files in the repository folder, including sub-folders |
+| Save to GitHub | Ctrl/Cmd+Alt+S | Commits the drawing. A drawing opened from GitHub also saves back there with Ctrl/Cmd+S |
+| Save to GitHub As… | | Saves under a new name. Use `/` for sub-folders, e.g. `projects/roadmap` |
+| Reload from GitHub | | Loads the latest version, e.g. after editing on another computer |
+| Copy GitHub Link / View on GitHub | | The file's page on github.com |
+
+- Each save is a commit, so every earlier version stays in the repository history.
+- If the file changed on GitHub since you opened it, you're asked before anything is overwritten.
+- Files are standard `.excalidraw` JSON and also open in excalidraw.com.
+- The token stays in the desktop part of the app and is encrypted with the system keychain (Keychain,
+  Windows DPAPI, or libsecret/KWallet on Linux). It is only sent to GitHub. On Linux systems with no
+  keyring it can only be stored unencrypted, and the settings dialog warns you.
+- For GitHub Enterprise, start the app with `INKBOARD_GITHUB_API=https://your-host/api/v3`.
 
 ## Icons
 Open the **Icons** tab in the library sidebar (or *Main menu → Insert icon…*, or *File → Insert Icon…*):

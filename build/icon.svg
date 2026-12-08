@@ -1,6 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <rect x="64" y="64" width="896" height="896" rx="200" fill="#6965db"/>
-  <path d="M250 720 C 330 560, 420 380, 560 300 S 780 260, 770 380" fill="none" stroke="#fff" stroke-width="56" stroke-linecap="round"/>
-  <path d="M300 760 L 700 760" stroke="#fff" stroke-width="40" stroke-linecap="round" opacity=".85"/>
-  <circle cx="700" cy="560" r="90" fill="none" stroke="#ffd43b" stroke-width="40"/>
+  <!-- Inkboard mark: a pencil crossed by a wavy ink stroke, flat hand-cut style -->
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <!-- ink stroke: a wavy line from top-left to bottom-right -->
+    <path d="M196 236 C 300 150, 360 330, 470 420 C 560 494, 640 430, 700 560 C 740 650, 760 740, 828 806"
+          fill="none" stroke="#3f3cab" stroke-width="112"/>
+    <path d="M196 236 C 300 150, 360 330, 470 420 C 560 494, 640 430, 700 560 C 740 650, 760 740, 828 806"
+          fill="none" stroke="#8f8cf0" stroke-width="74"/>
+    <path d="M226 222 C 272 196, 304 224, 334 268" fill="none" stroke="#ffffff" stroke-width="16" opacity=".85"/>
+
+    <!-- pencil, pointing down-left -->
+    <g transform="rotate(-45 512 512)">
+      <!-- body (slightly irregular, hand-cut) -->
+      <path d="M352 438 L 812 430 L 820 594 L 356 588 Z" fill="#6f6ce3" stroke="#3f3cab" stroke-width="30"/>
+      <!-- eraser end -->
+      <path d="M812 430 L 880 436 Q 902 512 884 592 L 820 594 Z" fill="#b3b1f7" stroke="#3f3cab" stroke-width="30"/>
+      <!-- wood tip -->
+      <path d="M352 438 L 190 512 L 356 588 Z" fill="#c9c7fa" stroke="#3f3cab" stroke-width="30"/>
+      <!-- graphite -->
+      <path d="M244 488 L 190 512 L 246 538 Z" fill="#3f3cab" stroke="#3f3cab" stroke-width="22"/>
+      <!-- highlight -->
+      <path d="M392 476 L 760 470" stroke="#ffffff" stroke-width="18" opacity=".9"/>
+      <path d="M420 548 L 640 545" stroke="#3f3cab" stroke-width="14" opacity=".55"/>
+    </g>
+  </g>
 </svg>

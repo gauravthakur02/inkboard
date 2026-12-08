@@ -1,13 +1,18 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell, nativeTheme } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs/promises");
+const { registerGitHubIpc } = require("./github.cjs");
 
 const isMac = process.platform === "darwin";
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 const FILE_EXT = "excalidraw";
 const LIBRARY_RETURN_HOST = "inkboard.app";
 
-/** Per-window state: { filePath, dirty, forceClose } keyed by webContents id */
+/**
+ * Per-window state keyed by webContents id:
+ * { filePath, remote: { repo, path } | null, dirty, forceClose }
+ * A drawing comes either from a local file (filePath) or from GitHub (remote).
+ */
 const windowState = new Map();
 /** Files requested before the app was ready (macOS open-file / argv). */
 const pendingFiles = [];
@@ -18,11 +23,15 @@ function fileFromArgv(argv) {
     .find((a) => !a.startsWith("-") && a.toLowerCase().endsWith(`.${FILE_EXT}`));
 }
 
+function docName(st) {
+  if (st.remote) return `${path.posix.basename(st.remote.path)} (GitHub: ${st.remote.repo})`;
+  return st.filePath ? path.basename(st.filePath) : "Untitled";
+}
+
 function updateTitle(win) {
   const st = windowState.get(win.webContents.id);
   if (!st) return;
-  const name = st.filePath ? path.basename(st.filePath) : "Untitled";
-  win.setTitle(`${st.dirty && !isMac ? "• " : ""}${name} — Inkboard`);
+  win.setTitle(`${st.dirty && !isMac ? "• " : ""}${docName(st)} — Inkboard`);
   if (isMac) {
     win.setDocumentEdited(st.dirty);
     win.setRepresentedFilename(st.filePath || "");
@@ -47,7 +56,7 @@ function createWindow(filePath = null) {
     },
   });
   const id = win.webContents.id;
-  windowState.set(id, { filePath, dirty: false, forceClose: false });
+  windowState.set(id, { filePath, remote: null, dirty: false, forceClose: false });
   updateTitle(win);
 
   win.once("ready-to-show", () => win.show());
@@ -83,7 +92,7 @@ function createWindow(filePath = null) {
       buttons: ["Save", "Don't Save", "Cancel"],
       defaultId: 0,
       cancelId: 2,
-      message: `Do you want to save the changes to ${st.filePath ? path.basename(st.filePath) : "Untitled"}?`,
+      message: `Do you want to save the changes to ${docName(st)}?`,
       detail: "Your changes will be lost if you don't save them.",
     });
     if (response === 0) win.webContents.send("menu", "save-and-close");
@@ -128,7 +137,7 @@ async function openFileInWindow(filePath, targetWin) {
   const target = targetWin || BrowserWindow.getFocusedWindow();
   const st = target && windowState.get(target.webContents.id);
   // Reuse the current window if it's an untouched untitled canvas; otherwise open a new one.
-  if (target && st && !st.filePath && !st.dirty) {
+  if (target && st && !st.filePath && !st.remote && !st.dirty) {
     st.filePath = filePath;
     updateTitle(target);
     target.webContents.send("menu", "load-file", await readScene(filePath));
@@ -174,6 +183,7 @@ ipcMain.handle("open-file", async (e) => {
   if (!filePath) return null;
   const st = windowState.get(e.sender.id);
   st.filePath = filePath;
+  st.remote = null;
   updateTitle(win);
   app.addRecentDocument(filePath);
   return readScene(filePath);
@@ -194,6 +204,7 @@ ipcMain.handle("save-file", async (e, { filePath, contents }) => {
   await fs.writeFile(target, contents, "utf8");
   const st = windowState.get(e.sender.id);
   st.filePath = target;
+  st.remote = null;
   st.dirty = false;
   updateTitle(win);
   app.addRecentDocument(target);
@@ -216,6 +227,19 @@ ipcMain.on("set-state", (e, { dirty }) => {
   if (!st || st.dirty === dirty) return;
   st.dirty = dirty;
   updateTitle(BrowserWindow.fromWebContents(e.sender));
+});
+
+// A drawing was opened from / saved to GitHub: it is now the window's document.
+registerGitHubIpc(ipcMain, (sender, doc) => {
+  const st = windowState.get(sender.id);
+  if (!st) return;
+  st.filePath = null;
+  st.remote = { repo: doc.repo, path: doc.path };
+  const win = BrowserWindow.fromWebContents(sender);
+  if (win) {
+    updateTitle(win);
+    if (isMac) win.setRepresentedFilename("");
+  }
 });
 
 ipcMain.on("close-window", (e) => {
@@ -251,6 +275,20 @@ function buildMenu() {
         { label: "Export Image (options)…", click: send("export-dialog") },
         { type: "separator" },
         isMac ? { role: "close" } : { role: "quit" },
+      ],
+    },
+    {
+      label: "GitHub",
+      submenu: [
+        { label: "Open from GitHub…", accelerator: "CmdOrCtrl+Alt+O", click: send("gh-open") },
+        { label: "Save to GitHub", accelerator: "CmdOrCtrl+Alt+S", click: send("gh-save") },
+        { label: "Save to GitHub As…", click: send("gh-save-as") },
+        { label: "Reload from GitHub", click: send("gh-reload") },
+        { type: "separator" },
+        { label: "Copy GitHub Link", click: send("gh-copy-link") },
+        { label: "View on GitHub", click: send("gh-view") },
+        { type: "separator" },
+        { label: "GitHub Settings…", click: send("gh-settings") },
       ],
     },
     {

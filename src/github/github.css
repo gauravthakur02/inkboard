@@ -1,0 +1,113 @@
+.gh-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(18, 18, 18, 0.35);
+  font-family: var(--ui-font, system-ui, sans-serif);
+}
+/* The backdrop carries .excalidraw so theme variables apply; undo its full-size layout. */
+.gh-backdrop.excalidraw { height: 100%; width: 100%; }
+
+.gh-modal {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem 1.5rem 1.25rem;
+  border-radius: 12px;
+  background: var(--island-bg-color, #fff);
+  color: var(--color-on-surface, #1e1e1e);
+  box-shadow: var(--modal-shadow, 0 12px 48px rgba(0, 0, 0, 0.25));
+  box-sizing: border-box;
+  font-size: 0.875rem;
+}
+.gh-modal--wide { width: min(620px, calc(100vw - 32px)); height: min(640px, calc(100vh - 64px)); }
+
+.gh-modal__head { display: flex; align-items: center; justify-content: space-between; }
+.gh-modal__head h2 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+.gh-close {
+  border: 0; background: transparent; color: inherit; cursor: pointer;
+  font-size: 1.5rem; line-height: 1; padding: 0.15rem 0.4rem; border-radius: 6px;
+}
+.gh-close:hover { background: var(--button-hover-bg, #f1f0ff); }
+
+.gh-form { display: flex; flex-direction: column; gap: 0.75rem; }
+.gh-form label { display: flex; flex-direction: column; gap: 0.3rem; font-weight: 600; font-size: 0.8125rem; flex: 1; }
+.gh-row { display: flex; gap: 0.75rem; }
+
+.gh-modal input {
+  height: 2.25rem;
+  padding: 0 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--default-border-color, #d6d6d6);
+  background: var(--input-bg-color, #fff);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  outline: none;
+  box-sizing: border-box;
+  width: 100%;
+}
+.gh-modal input:focus { border-color: var(--color-primary, #6965db); box-shadow: 0 0 0 2px var(--color-primary-light, #e3e2fe); }
+
+.gh-muted { margin: 0; color: var(--color-gray-50, #8a8a8a); font-size: 0.8rem; line-height: 1.45; }
+.gh-muted code, .gh-form code { font-size: 0.78rem; background: var(--button-gray-1, #f0f0f0); padding: 0.05rem 0.3rem; border-radius: 4px; color: var(--color-on-surface, #1e1e1e); }
+.gh-modal a, .gh-link { color: var(--color-primary, #6965db); }
+.gh-link { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; text-decoration: underline; }
+.gh-error { margin: 0; color: var(--color-danger, #db6965); font-size: 0.8125rem; }
+.gh-ok { margin: 0; color: var(--color-success-text, #268029); font-size: 0.8125rem; }
+.gh-pad { padding: 1rem 0.5rem; }
+
+.gh-actions { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.25rem; }
+.gh-spacer { flex: 1; }
+.gh-btn {
+  height: 2.25rem;
+  padding: 0 0.9rem;
+  border-radius: 8px;
+  border: 1px solid var(--default-border-color, #d6d6d6);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gh-btn:hover:not(:disabled) { background: var(--button-hover-bg, #f1f0ff); }
+.gh-btn:disabled { opacity: 0.55; cursor: default; }
+.gh-btn--primary { background: var(--color-primary, #6965db); border-color: var(--color-primary, #6965db); color: #fff; }
+.gh-btn--primary:hover:not(:disabled) { background: var(--color-primary-darker, #5753d0); }
+.gh-btn--ghost { border-color: transparent; color: var(--color-danger, #db6965); }
+
+.gh-toolbar { display: flex; gap: 0.5rem; }
+.gh-search { flex: 1; }
+
+.gh-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--default-border-color, #e6e6e6);
+  border-radius: 8px;
+}
+.gh-file {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 0.8rem;
+  border: 0;
+  border-bottom: 1px solid var(--default-border-color, #efefef);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.gh-file:last-child { border-bottom: 0; }
+.gh-file:hover:not(:disabled) { background: var(--button-hover-bg, #f1f0ff); }
+.gh-file__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.gh-empty { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 2rem 1rem; text-align: center; }

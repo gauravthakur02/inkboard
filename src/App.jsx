@@ -14,6 +14,7 @@ import {
   THEME,
 } from "@excalidraw/excalidraw";
 import IconsPanel from "./icons/IconsPanel.jsx";
+import { GitHubOpen, GitHubSaveAs, GitHubSettings } from "./github/GitHubDialog.jsx";
 
 const desktop = window.desktop; // exposed by electron/preload.cjs
 const AUTOSAVE_KEY = "inkboard:autosave";
@@ -49,6 +50,11 @@ export default function App() {
   const [api, setApi] = useState(null);
   const [initialData, setInitialData] = useState(null);
   const filePathRef = useRef(null);
+  // Set when the drawing lives on GitHub: { path, sha, htmlUrl, repo }.
+  const githubRef = useRef(null);
+  const [docName, setDocName] = useState("Untitled");
+  // Open GitHub dialog: { kind: "settings" | "open" | "save-as", theme, next? }
+  const [ghDialog, setGhDialog] = useState(null);
   const savedVersionRef = useRef(null);
   const dirtyRef = useRef(false);
   const autosaveTimer = useRef(null);
@@ -64,6 +70,7 @@ export default function App() {
         if (file) {
           const scene = await sceneFromText(file.contents);
           filePathRef.current = file.filePath;
+          setDocName(baseName(file.filePath));
           savedVersionRef.current = hashElementsVersion(scene.elements);
           setInitialData({ ...scene, appState: { ...scene.appState, theme }, scrollToContent: true });
           return;
@@ -91,11 +98,14 @@ export default function App() {
     desktop?.setState({ dirty: false });
   }, [api]);
 
+  /** Loads a drawing; `remote` is set when it came from GitHub. */
   const loadScene = useCallback(
-    async ({ filePath, contents }) => {
+    async ({ filePath = null, contents }, remote = null) => {
       try {
         const scene = await sceneFromText(contents);
         filePathRef.current = filePath;
+        githubRef.current = remote;
+        setDocName(baseName(remote ? remote.path : filePath));
         api.updateScene({
           elements: scene.elements,
           appState: { ...scene.appState, theme: api.getAppState().theme },
@@ -105,8 +115,10 @@ export default function App() {
         api.history.clear();
         api.scrollToContent(undefined, { fitToContent: true });
         markSaved();
+        return true;
       } catch (err) {
         api.setToast({ message: `Could not open file: ${err.message}`, closable: true });
+        return false;
       }
     },
     [api, markSaved],
@@ -117,18 +129,57 @@ export default function App() {
     [api],
   );
 
+  const ghTheme = () => api?.getAppState().theme || "light";
+
+  /**
+   * Commits the drawing to GitHub at `path`. `baseSha` is the version the edit started from;
+   * if GitHub has a different version, the user decides whether to overwrite it.
+   */
+  const saveToGitHub = useCallback(
+    async (path, baseSha) => {
+      const contents = serialize();
+      api.setToast({ message: "Saving to GitHub…" });
+      let r = await desktop.github.write({ path, contents, sha: baseSha });
+      if (r.ok && r.result.conflict) {
+        api.setToast(null);
+        const msg = baseSha
+          ? `"${path}" was changed on GitHub since you opened it.\n\nOverwrite the GitHub version with yours? (The other version stays in the repository history.)`
+          : `"${path}" already exists on GitHub.\n\nReplace it? (The old version stays in the repository history.)`;
+        if (!window.confirm(msg)) return false;
+        api.setToast({ message: "Saving to GitHub…" });
+        r = await desktop.github.write({ path, contents, sha: baseSha, overwrite: true });
+      }
+      if (!r.ok) {
+        api.setToast({ message: r.error, closable: true });
+        return false;
+      }
+      githubRef.current = r.result;
+      filePathRef.current = null;
+      setDocName(baseName(r.result.path));
+      markSaved();
+      localStorage.removeItem(AUTOSAVE_KEY);
+      api.setToast({ message: `Saved to GitHub: ${r.result.repo}/${r.result.path}`, duration: 2500 });
+      return true;
+    },
+    [api, serialize, markSaved],
+  );
+
   const save = useCallback(
     async (saveAs = false) => {
       if (!api || !desktop) return false;
+      // A drawing opened from GitHub saves back to GitHub.
+      if (!saveAs && githubRef.current) return saveToGitHub(githubRef.current.path, githubRef.current.sha);
       const target = await desktop.saveFile(saveAs ? null : filePathRef.current, serialize());
       if (!target) return false;
       filePathRef.current = target;
+      githubRef.current = null;
+      setDocName(baseName(target));
       markSaved();
       localStorage.removeItem(AUTOSAVE_KEY);
       api.setToast({ message: "Saved", duration: 1500 });
       return true;
     },
-    [api, serialize, markSaved],
+    [api, serialize, markSaved, saveToGitHub],
   );
 
   const exportImage = useCallback(
@@ -144,7 +195,7 @@ export default function App() {
         appState: { ...api.getAppState(), exportBackground: true, exportWithDarkMode: api.getAppState().theme === THEME.DARK },
         files: api.getFiles(),
       };
-      const name = baseName(filePathRef.current);
+      const name = baseName(githubRef.current?.path || filePathRef.current);
       if (type === "png") {
         const blob = await exportToBlob({ ...opts, mimeType: "image/png", exportPadding: 16, getDimensions: (w, h) => ({ width: w * 2, height: h * 2, scale: 2 }) });
         await desktop.exportImage(name, "png", new Uint8Array(await blob.arrayBuffer()));
@@ -162,6 +213,51 @@ export default function App() {
     const file = await desktop.openFile();
     if (file) loadScene(file);
   }, [loadScene]);
+
+  const confirmDiscard = () =>
+    !dirtyRef.current || window.confirm("Discard unsaved changes to the current drawing?");
+
+  const githubOpen = useCallback(() => {
+    if (confirmDiscard()) setGhDialog({ kind: "open", theme: ghTheme() });
+  }, [api]);
+
+  const githubSave = useCallback(() => {
+    if (githubRef.current) return saveToGitHub(githubRef.current.path, githubRef.current.sha);
+    setGhDialog({ kind: "save-as", theme: ghTheme() });
+  }, [api, saveToGitHub]);
+
+  const githubSaveAs = useCallback(() => setGhDialog({ kind: "save-as", theme: ghTheme() }), [api]);
+
+  const githubReload = useCallback(async () => {
+    const doc = githubRef.current;
+    if (!doc) {
+      api.setToast({ message: "This drawing isn't from GitHub. Use GitHub → Open from GitHub… instead.", closable: true });
+      return;
+    }
+    if (!confirmDiscard()) return;
+    const r = await desktop.github.read(doc.path);
+    if (!r.ok) return api.setToast({ message: r.error, closable: true });
+    if (await loadScene({ contents: r.result.contents }, r.result)) {
+      api.setToast({ message: "Reloaded the latest version from GitHub", duration: 2000 });
+    }
+  }, [api, loadScene]);
+
+  const githubLink = useCallback(
+    async (mode) => {
+      const doc = githubRef.current;
+      if (!doc) {
+        api.setToast({ message: "Save this drawing to GitHub first (GitHub → Save to GitHub).", closable: true });
+        return;
+      }
+      if (mode === "view") {
+        window.open(doc.htmlUrl, "_blank");
+        return;
+      }
+      await navigator.clipboard.writeText(doc.htmlUrl);
+      api.setToast({ message: "GitHub link copied to the clipboard", duration: 2000 });
+    },
+    [api],
+  );
 
   const openIcons = useCallback(() => {
     api?.toggleSidebar({ name: "default", tab: "icons", force: true });
@@ -181,6 +277,13 @@ export default function App() {
         case "export-svg": return exportImage("svg");
         case "export-dialog": return api.updateScene({ appState: { openDialog: { name: "imageExport" } } });
         case "insert-icon": return openIcons();
+        case "gh-open": return githubOpen();
+        case "gh-save": return githubSave();
+        case "gh-save-as": return githubSaveAs();
+        case "gh-reload": return githubReload();
+        case "gh-copy-link": return githubLink("copy");
+        case "gh-view": return githubLink("view");
+        case "gh-settings": return setGhDialog({ kind: "settings", theme: ghTheme() });
         case "help": return api.updateScene({ appState: { openDialog: { name: "help" } } });
         case "toggle-theme":
           return api.updateScene({ appState: { theme: api.getAppState().theme === THEME.DARK ? THEME.LIGHT : THEME.DARK } });
@@ -190,7 +293,7 @@ export default function App() {
           return;
       }
     });
-  }, [api, openFile, loadScene, save, exportImage, openIcons]);
+  }, [api, openFile, loadScene, save, exportImage, openIcons, githubOpen, githubSave, githubSaveAs, githubReload, githubLink]);
 
   // ---- Change tracking: dirty flag + crash-safe autosave for untitled drawings ----
   const onChange = useCallback(
@@ -201,7 +304,7 @@ export default function App() {
         dirtyRef.current = dirty;
         desktop?.setState({ dirty });
       }
-      if (!dirty || filePathRef.current) return;
+      if (!dirty || filePathRef.current || githubRef.current) return;
       clearTimeout(autosaveTimer.current);
       autosaveTimer.current = setTimeout(() => {
         try {
@@ -216,12 +319,16 @@ export default function App() {
 
   if (!initialData) return null;
 
+  const closeGh = () => setGhDialog(null);
+  const toSettings = () => setGhDialog((d) => ({ kind: "settings", theme: d?.theme || ghTheme(), next: d?.kind }));
+
   return (
+    <>
     <Excalidraw
       excalidrawAPI={setApi}
       initialData={initialData}
       onChange={onChange}
-      name={baseName(filePathRef.current)}
+      name={docName}
       libraryReturnUrl="https://inkboard.app/library"
       UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, saveAsImage: true, export: false } }}
     >
@@ -237,6 +344,12 @@ export default function App() {
         <MainMenu.Item onSelect={openFile} shortcut="Ctrl+O">Open…</MainMenu.Item>
         <MainMenu.Item onSelect={() => save(false)} shortcut="Ctrl+S">Save</MainMenu.Item>
         <MainMenu.Item onSelect={() => save(true)} shortcut="Ctrl+Shift+S">Save as…</MainMenu.Item>
+        <MainMenu.Group title="GitHub">
+          <MainMenu.Item onSelect={githubOpen} shortcut="Ctrl+Alt+O">Open from GitHub…</MainMenu.Item>
+          <MainMenu.Item onSelect={githubSave} shortcut="Ctrl+Alt+S">Save to GitHub</MainMenu.Item>
+          <MainMenu.Item onSelect={() => setGhDialog({ kind: "settings", theme: ghTheme() })}>GitHub settings…</MainMenu.Item>
+        </MainMenu.Group>
+        <MainMenu.Separator />
         <MainMenu.DefaultItems.SaveAsImage />
         <MainMenu.Item onSelect={openIcons}>Insert icon…</MainMenu.Item>
         <MainMenu.DefaultItems.CommandPalette />
@@ -252,14 +365,46 @@ export default function App() {
         <WelcomeScreen.Hints.ToolbarHint />
         <WelcomeScreen.Hints.HelpHint />
         <WelcomeScreen.Center>
-          <WelcomeScreen.Center.Logo>Inkboard</WelcomeScreen.Center.Logo>
-          <WelcomeScreen.Center.Heading>Your drawings are saved as files on this computer.</WelcomeScreen.Center.Heading>
+          <WelcomeScreen.Center.Logo>
+            <img src="./logo.svg" alt="" width="56" height="56" style={{ marginRight: 10 }} />
+            Inkboard
+          </WelcomeScreen.Center.Logo>
+          <WelcomeScreen.Center.Heading>Save drawings on this computer or to GitHub.</WelcomeScreen.Center.Heading>
           <WelcomeScreen.Center.Menu>
             <WelcomeScreen.Center.MenuItem onSelect={openFile} shortcut="Ctrl+O">Open a drawing…</WelcomeScreen.Center.MenuItem>
+            <WelcomeScreen.Center.MenuItem onSelect={githubOpen} shortcut="Ctrl+Alt+O">Open from GitHub…</WelcomeScreen.Center.MenuItem>
             <WelcomeScreen.Center.MenuItemHelp />
           </WelcomeScreen.Center.Menu>
         </WelcomeScreen.Center>
       </WelcomeScreen>
     </Excalidraw>
+    {ghDialog?.kind === "settings" && (
+      <GitHubSettings
+        theme={ghDialog.theme}
+        onClose={closeGh}
+        // After connecting, continue with what the user was doing.
+        onSaved={() => ghDialog.next && setGhDialog({ kind: ghDialog.next, theme: ghDialog.theme })}
+      />
+    )}
+    {ghDialog?.kind === "open" && (
+      <GitHubOpen
+        theme={ghDialog.theme}
+        onClose={closeGh}
+        onSettings={toSettings}
+        onOpen={async (doc) => {
+          if (await loadScene({ contents: doc.contents }, doc)) closeGh();
+        }}
+      />
+    )}
+    {ghDialog?.kind === "save-as" && (
+      <GitHubSaveAs
+        theme={ghDialog.theme}
+        defaultName={docName}
+        onClose={closeGh}
+        onSettings={toSettings}
+        onSave={(path) => saveToGitHub(path, githubRef.current?.path === path ? githubRef.current.sha : null)}
+      />
+    )}
+    </>
   );
 }
