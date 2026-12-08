@@ -15,6 +15,18 @@ way they do in Excalidraw. Electron supplies the desktop shell.
 - **Works offline:** All fonts are bundled. Dark mode follows the system setting.
 - **Libraries:** "Browse libraries" opens libraries.excalidraw.com in the app, and *Add to Excalidraw* installs the library into Inkboard.
 
+## Icons
+Open the **Icons** tab in the library sidebar (or *Main menu → Insert icon…*, or *File → Insert Icon…*):
+- Search 2,500+ built-in [Lucide](https://lucide.dev) icons (ISC license).
+- **Click** an icon to insert it in the middle of the view, or **drag** it to a spot on the canvas.
+- Press **+** on an icon to save it to your Excalidraw library. *Add N to library* saves every search result at once (up to 100).
+- **Import SVG icons…** (or drop `.svg` files onto the panel) adds your own icons under *My icons*.
+- Pick a size (S/M/L) and choose between crisp lines and Excalidraw's *Hand-drawn* style. Icons use the current stroke colour.
+
+Icons are inserted as real Excalidraw shapes (grouped lines and ellipses), not pictures. You can
+recolour, resize, ungroup and edit them, and they work in shared library files. Filled SVG artwork
+is approximated: holes are painted with the canvas background colour.
+
 ## Develop
 ```bash
 npm install
@@ -39,4 +51,3 @@ The builds are unsigned. Windows SmartScreen will show "More info → Run anyway
 right-click the app → Open the first time (or run `xattr -cr /Applications/Inkboard.app`). To sign,
 set electron-builder's `CSC_LINK` / `CSC_KEY_PASSWORD` (and Apple notarization variables) as CI secrets.
 
-Before publishing, set `homepage` in `package.json` to your repository URL.
