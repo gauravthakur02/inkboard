@@ -4,6 +4,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version to publish, e.g. v1.0.0 (leave empty to only build)"
+        required: false
+        default: ""
 
 jobs:
   build:
@@ -48,7 +53,7 @@ jobs:
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || inputs.version != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -59,4 +64,9 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
+          # On a tag push this is the pushed tag; on a manual run the tag is created here.
+          tag_name: ${{ inputs.version || github.ref_name }}
+          name: Inkboard ${{ inputs.version || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
           files: artifacts/*
