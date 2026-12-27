@@ -99,9 +99,20 @@ npm run dist:mac   # .dmg + .zip (Intel & Apple Silicon) — build on macOS
 ```
 Output goes to `release/`.
 
-**CI:** Push this folder to GitHub and run the *Build installers* workflow, or push a tag such as
-`v1.0.0`. It builds on Windows, macOS and Linux runners, and for tags it attaches every installer to a
-GitHub Release.
+### Releases (automatic)
+Releases are published by GitHub Actions. When `main` receives a version in `package.json` that has
+no release yet, the *Build installers* workflow builds Windows, macOS and Linux installers, creates
+the `vX.Y.Z` tag and publishes a GitHub Release with every installer attached and generated release notes.
+Other pushes to `main` only run a quick check.
+
+```bash
+npm run release:patch   # 1.2.0 → 1.2.1  (or release:minor / release:major)
+git push origin main    # publishes the release, about 15 minutes later
+```
+
+The release script needs a clean working tree. It bumps `package.json` and `package-lock.json` and commits
+"Release vX.Y.Z". You can also bump the version by hand, use *Actions → Build installers → Run workflow*
+(optionally with a version), or push a `v*` tag.
 
 ### Code signing
 The builds are unsigned. Windows SmartScreen will show "More info → Run anyway". On macOS,
