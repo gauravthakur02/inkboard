@@ -5,6 +5,12 @@ open-source [Excalidraw](https://github.com/excalidraw/excalidraw) editor compon
 so drawing, shapes, arrows, text, images, libraries, keyboard shortcuts and export all work the same
 way they do in Excalidraw. Electron supplies the desktop shell.
 
+<p align="center">
+  <img src="docs/checkout-flow-animated.svg" alt="Animated diagram of a checkout request flowing from customer through CDN, API gateway and services to data stores" width="100%">
+</p>
+<p align="center"><sub>An animated diagram made and exported with Inkboard. Open
+<a href="examples/checkout-flow.excalidraw"><code>examples/checkout-flow.excalidraw</code></a> in the app and press <b>F5</b> to present it step by step.</sub></p>
+
 ## What the desktop app adds
 - **Native files:** Open / Save / Save As for `.excalidraw` files (compatible with excalidraw.com) through the system file dialogs.
 - **File association:** Double-click a `.excalidraw` file to open it. You can also run `inkboard drawing.excalidraw`.
