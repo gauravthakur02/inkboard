@@ -13,8 +13,31 @@ way they do in Excalidraw. Electron supplies the desktop shell.
 - **Export:** PNG (2× resolution) and SVG through native save dialogs, plus Excalidraw's full export dialog.
 - **Multiple windows:** File → New Window (Ctrl/Cmd+Shift+N).
 - **Works offline:** All fonts are bundled. Dark mode follows the system setting.
+- **Animated diagrams:** Build steps, flowing arrows, presenter mode, and animated SVG/video export (see below).
 - **GitHub storage:** Open and save drawings in a GitHub repository (see below).
 - **Libraries:** "Browse libraries" opens libraries.excalidraw.com in the app, and *Add to Excalidraw* installs the library into Inkboard.
+
+## Animated diagrams
+Turn any drawing into an animated technical diagram. Open the **Animate** tab in the sidebar, or use the **Animate** menu.
+
+1. Select shapes or arrows and press **+ Animate**. Each gets a **build step**, and steps appear one after another.
+   *Auto-order* numbers everything left-to-right or top-to-bottom in one click.
+2. Pick an **entrance** for each item: appear, fade, draw in (the outline is sketched), zoom, slide up or slide in from the left.
+   Set its duration and an optional delay within the step.
+3. Add ongoing **motion** to show what flows where: **moving dot** (a "data packet" travelling along an arrow),
+   **flowing dashes** (marching ants along a line), or **pulse** (for highlighting a component).
+4. Step numbers show on the canvas while the panel is open. Reorder steps with ↑/↓, or click a step to select its shapes.
+
+**Play it:** **Present** (F5) goes full screen and reveals one step per click, → or Space (← goes back, P autoplays,
+Esc exits). **Preview** plays the looping version exactly as it will be exported.
+
+**Share it:**
+- **Animated SVG:** a single self-playing, looping file using pure CSS animation (no scripts), so it plays in
+  browsers, documentation sites and GitHub READMEs (`![diagram](diagram-animated.svg)`).
+- **Video (WebM):** for slides, chat and screen recordings. Rendered frame by frame with exact timing, at 2× resolution.
+
+Animation settings are stored in the `.excalidraw` file (in each element's `customData`), so they're kept when you save
+locally or to GitHub. Text inside a box or on an arrow animates with its container. Shapes without a step are always visible.
 
 ## Store drawings on GitHub
 Keep drawings online in a GitHub repository, so they're backed up, versioned and available on any computer.

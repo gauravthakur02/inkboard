@@ -15,6 +15,11 @@ import {
 } from "@excalidraw/excalidraw";
 import IconsPanel from "./icons/IconsPanel.jsx";
 import { GitHubOpen, GitHubSaveAs, GitHubSettings } from "./github/GitHubDialog.jsx";
+import AnimatePanel from "./anim/AnimatePanel.jsx";
+import Presenter from "./anim/Presenter.jsx";
+import { buildAnimatedSvg } from "./anim/buildSvg.js";
+import { exportWebM } from "./anim/exportVideo.js";
+import { stepsInUse } from "./anim/model.js";
 
 const desktop = window.desktop; // exposed by electron/preload.cjs
 const AUTOSAVE_KEY = "inkboard:autosave";
@@ -55,6 +60,9 @@ export default function App() {
   const [docName, setDocName] = useState("Untitled");
   // Open GitHub dialog: { kind: "settings" | "open" | "save-as", theme, next? }
   const [ghDialog, setGhDialog] = useState(null);
+  // Animation player: { mode: "present" | "preview" }
+  const [player, setPlayer] = useState(null);
+  const exportingVideo = useRef(false);
   const savedVersionRef = useRef(null);
   const dirtyRef = useRef(false);
   const autosaveTimer = useRef(null);
@@ -259,6 +267,64 @@ export default function App() {
     [api],
   );
 
+  // ---- Animation ----
+  const openAnimate = useCallback(() => {
+    api?.toggleSidebar({ name: "default", tab: "animate", force: true });
+  }, [api]);
+
+  const requireAnimation = () => {
+    if (stepsInUse(api.getSceneElements()).length) return true;
+    openAnimate();
+    api.setToast({ message: "Nothing is animated yet. Select shapes and press “+ Animate”.", closable: true });
+    return false;
+  };
+
+  const animScene = () => ({ elements: api.getSceneElements(), appState: api.getAppState(), files: api.getFiles() });
+
+  const exportAnimatedSvg = useCallback(async () => {
+    if (!api || !requireAnimation()) return;
+    try {
+      const { svg } = await buildAnimatedSvg(animScene(), { mode: "loop", dark: api.getAppState().theme === THEME.DARK });
+      const markup = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(svg)}`;
+      const saved = await desktop.exportImage(`${docName}-animated`, "svg", markup);
+      if (saved) api.setToast({ message: "Animated SVG exported. It plays in browsers, docs and GitHub READMEs.", duration: 3000 });
+    } catch (err) {
+      api.setToast({ message: `Could not export: ${err.message}`, closable: true });
+    }
+  }, [api, docName]);
+
+  const exportAnimatedVideo = useCallback(async () => {
+    if (!api || exportingVideo.current || !requireAnimation()) return;
+    exportingVideo.current = true;
+    try {
+      const dark = api.getAppState().theme === THEME.DARK;
+      const { svg, timeline, width, height } = await buildAnimatedSvg(animScene(), { mode: "loop", dark, padding: 40 });
+      let last = -1;
+      const bytes = await exportWebM(svg, {
+        width, height,
+        durationMs: timeline.total,
+        background: dark ? "#121212" : api.getAppState().viewBackgroundColor || "#ffffff",
+        onProgress: (f) => {
+          const p = Math.floor(f * 20) * 5;
+          if (p !== last) { last = p; api.setToast({ message: `Rendering video… ${p}%` }); }
+        },
+      });
+      api.setToast(null);
+      const saved = await desktop.exportImage(`${docName}-animated`, "webm", bytes);
+      if (saved) api.setToast({ message: `Video exported (${(timeline.total / 1000).toFixed(1)} s)`, duration: 3000 });
+    } catch (err) {
+      api.setToast({ message: `Could not export video: ${err.message}`, closable: true });
+    } finally {
+      exportingVideo.current = false;
+    }
+  }, [api, docName]);
+
+  const play = useCallback((mode) => {
+    if (!api || !requireAnimation()) return;
+    api.setToast(null);
+    setPlayer({ mode });
+  }, [api]);
+
   const openIcons = useCallback(() => {
     api?.toggleSidebar({ name: "default", tab: "icons", force: true });
   }, [api]);
@@ -277,6 +343,11 @@ export default function App() {
         case "export-svg": return exportImage("svg");
         case "export-dialog": return api.updateScene({ appState: { openDialog: { name: "imageExport" } } });
         case "insert-icon": return openIcons();
+        case "anim-panel": return openAnimate();
+        case "anim-present": return play("present");
+        case "anim-preview": return play("preview");
+        case "anim-export-svg": return exportAnimatedSvg();
+        case "anim-export-video": return exportAnimatedVideo();
         case "gh-open": return githubOpen();
         case "gh-save": return githubSave();
         case "gh-save-as": return githubSaveAs();
@@ -293,7 +364,7 @@ export default function App() {
           return;
       }
     });
-  }, [api, openFile, loadScene, save, exportImage, openIcons, githubOpen, githubSave, githubSaveAs, githubReload, githubLink]);
+  }, [api, openFile, loadScene, save, exportImage, openIcons, githubOpen, githubSave, githubSaveAs, githubReload, githubLink, openAnimate, play, exportAnimatedSvg, exportAnimatedVideo]);
 
   // ---- Change tracking: dirty flag + crash-safe autosave for untitled drawings ----
   const onChange = useCallback(
@@ -334,10 +405,28 @@ export default function App() {
     >
       <DefaultSidebar>
         <DefaultSidebar.TabTriggers>
-          <Sidebar.TabTrigger tab="icons" title="Icons">Icons</Sidebar.TabTrigger>
+          <Sidebar.TabTrigger tab="icons" title="Icons">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-label="Icons"><rect x="3" y="3" width="7" height="7" rx="1.5"/><circle cx="17.5" cy="6.5" r="3.5"/><path d="M6.5 14 3 21h7z"/><path d="m14 14 7 7m0-7-7 7"/></svg>
+          </Sidebar.TabTrigger>
+        </DefaultSidebar.TabTriggers>
+        <DefaultSidebar.TabTriggers>
+          <Sidebar.TabTrigger tab="animate" title="Animate">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-label="Animate"><circle cx="17" cy="12" r="4"/><path d="M3 8h6M2 12h7M3 16h6"/></svg>
+          </Sidebar.TabTrigger>
         </DefaultSidebar.TabTriggers>
         <Sidebar.Tab tab="icons" className="ib-icons-tab">
           {api && <IconsPanel api={api} />}
+        </Sidebar.Tab>
+        <Sidebar.Tab tab="animate" className="ib-anim-tab">
+          {api && (
+            <AnimatePanel
+              api={api}
+              onPresent={() => play("present")}
+              onPreview={() => play("preview")}
+              onExportSvg={exportAnimatedSvg}
+              onExportVideo={exportAnimatedVideo}
+            />
+          )}
         </Sidebar.Tab>
       </DefaultSidebar>
       <MainMenu>
@@ -352,6 +441,8 @@ export default function App() {
         <MainMenu.Separator />
         <MainMenu.DefaultItems.SaveAsImage />
         <MainMenu.Item onSelect={openIcons}>Insert icon…</MainMenu.Item>
+        <MainMenu.Item onSelect={openAnimate}>Animate…</MainMenu.Item>
+        <MainMenu.Item onSelect={() => play("present")} shortcut="F5">Present animation</MainMenu.Item>
         <MainMenu.DefaultItems.CommandPalette />
         <MainMenu.DefaultItems.SearchMenu />
         <MainMenu.DefaultItems.Help />
@@ -378,6 +469,7 @@ export default function App() {
         </WelcomeScreen.Center>
       </WelcomeScreen>
     </Excalidraw>
+    {player && api && <Presenter api={api} mode={player.mode} onClose={() => setPlayer(null)} />}
     {ghDialog?.kind === "settings" && (
       <GitHubSettings
         theme={ghDialog.theme}

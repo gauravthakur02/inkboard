@@ -278,6 +278,17 @@ function buildMenu() {
       ],
     },
     {
+      label: "Animate",
+      submenu: [
+        { label: "Animate Panel", click: send("anim-panel") },
+        { label: "Present", accelerator: "F5", click: send("anim-present") },
+        { label: "Preview Loop", click: send("anim-preview") },
+        { type: "separator" },
+        { label: "Export Animated SVG…", click: send("anim-export-svg") },
+        { label: "Export Video (WebM)…", click: send("anim-export-video") },
+      ],
+    },
+    {
       label: "GitHub",
       submenu: [
         { label: "Open from GitHub…", accelerator: "CmdOrCtrl+Alt+O", click: send("gh-open") },

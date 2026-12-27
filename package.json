@@ -1,7 +1,7 @@
 {
   "name": "inkboard",
   "productName": "Inkboard",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A desktop hand-drawn style whiteboard, built on the open-source Excalidraw editor",
   "main": "electron/main.cjs",
   "type": "module",
@@ -32,7 +32,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "vite": "^6.4.6",
-    "wait-on": "^9.5.1"
+    "wait-on": "^9.5.1",
+    "webm-muxer": "^5.1.4"
   },
   "build": {
     "appId": "app.inkboard.desktop",
